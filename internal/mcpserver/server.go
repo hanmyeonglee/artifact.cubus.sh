@@ -47,11 +47,12 @@ func New(st store.Store, oauth *auth.OAuthServer, publicBaseURL string, logger *
 	}
 	ms := mcp.NewServer(&mcp.Implementation{
 		Name:    "artifact.cubus.sh",
-		Version: "0.1.0",
+		Version: "0.2.0",
 	}, &mcp.ServerOptions{
-		Instructions: "Publish and manage web-viewable HTML, PDF, Markdown, SVG, and image artifacts on artifact.cubus.sh. Use publish_artifact for inline HTML/Markdown/SVG text (<=4 MiB) or small base64 binaries (<=1 MiB). Use create_upload for larger PDFs/images to obtain a single-use HTTP PUT upload URL.",
+		Instructions: "Publish and manage web-viewable HTML, PDF, Markdown, SVG, and image artifacts on artifact.cubus.sh. Use publish_artifact for inline HTML/Markdown/SVG text (<=4 MiB) or small base64 binaries (<=1 MiB). Use create_upload for larger PDFs/images to obtain a single-use HTTP PUT upload URL. Use list_comments, reply_comment, resolve_comment_thread, and migrate_comments to review user feedback and carry comment threads across artifact versions.",
 	})
 	s.registerTools(ms)
+	s.registerCommentTools(ms)
 	s.mcpServer = ms
 	return s
 }

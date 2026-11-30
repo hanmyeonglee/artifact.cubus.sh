@@ -149,6 +149,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v/{id}", s.handleViewer)
 	mux.HandleFunc("GET /raw/{id}", s.handleRaw)
 
+	// Artifact Comments API (cookie-authenticated + CSRF protected on mutations)
+	mux.HandleFunc("GET /api/artifacts/{id}/comments", s.handleListArtifactComments)
+	mux.Handle("POST /api/artifacts/{id}/comments", s.csrfProtect.Handler(http.HandlerFunc(s.handleCreateArtifactComment)))
+	mux.Handle("POST /api/artifacts/{id}/threads/{threadId}/replies", s.csrfProtect.Handler(http.HandlerFunc(s.handleCreateCommentReply)))
+	mux.Handle("PATCH /api/artifacts/{id}/threads/{threadId}", s.csrfProtect.Handler(http.HandlerFunc(s.handlePatchCommentThread)))
+	mux.Handle("DELETE /api/artifacts/{id}/comments/{commentId}", s.csrfProtect.Handler(http.HandlerFunc(s.handleDeleteArtifactComment)))
+
 	return mux
 }
 
@@ -783,11 +790,14 @@ func (s *Server) handleUploadPut(w http.ResponseWriter, r *http.Request) {
 type viewerData struct {
 	Artifact         store.Artifact
 	User             *store.User
+	CSRFToken        string
+	IsOwner          bool
 	MediaLabel       string
 	SizeLabel        string
 	IsHTML           bool
 	IsPDF            bool
 	IsMarkdown       bool
+	IsImage          bool
 	RenderedMarkdown template.HTML
 }
 
@@ -797,12 +807,17 @@ type notFoundData struct {
 }
 
 func (s *Server) handleViewer(w http.ResponseWriter, r *http.Request) {
-	setShellHeaders(w, artifact.ShellCSP)
 	w.Header().Set("Vary", "Cookie")
+
+	var csrfToken string
+	if sess, _, ok := s.sessions.Current(r.Context(), r); ok {
+		csrfToken = sess.CSRFToken
+	}
 
 	id := strings.TrimSpace(r.PathValue("id"))
 	art, userPtr, ok := s.loadViewableArtifact(r, id)
 	if !ok {
+		setShellHeaders(w, artifact.ShellCSP)
 		w.Header().Set("Cache-Control", "private, no-store")
 		nextPath := auth.SafeNextPath("/v/" + id)
 		s.renderTemplate(w, http.StatusNotFound, "notfound.html", notFoundData{
@@ -810,6 +825,12 @@ func (s *Server) handleViewer(w http.ResponseWriter, r *http.Request) {
 			Next: nextPath,
 		})
 		return
+	}
+
+	if art.ContentType == "application/pdf" {
+		setShellHeaders(w, artifact.PDFViewerCSP)
+	} else {
+		setShellHeaders(w, artifact.ShellCSP)
 	}
 
 	if art.Visibility == artifact.VisibilityPrivate || userPtr != nil {
@@ -822,11 +843,14 @@ func (s *Server) handleViewer(w http.ResponseWriter, r *http.Request) {
 	data := viewerData{
 		Artifact:   art,
 		User:       userPtr,
+		CSRFToken:  csrfToken,
+		IsOwner:    userPtr != nil && userPtr.ID == art.OwnerID,
 		MediaLabel: spec.Label,
 		SizeLabel:  formatBytes(art.SizeBytes),
 		IsHTML:     art.ContentType == "text/html",
 		IsPDF:      art.ContentType == "application/pdf",
 		IsMarkdown: art.ContentType == "text/markdown",
+		IsImage:    strings.HasPrefix(art.ContentType, "image/"),
 	}
 	if data.MediaLabel == "" {
 		data.MediaLabel = art.ContentType

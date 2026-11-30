@@ -2,47 +2,162 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow, noarchive">
   <title>{{.Artifact.Title}} · artifact.cubus.sh</title>
   <link rel="stylesheet" href="/static/viewer.css">
   <script src="/static/viewer.js" defer></script>
+  <script src="/static/comments.js" defer></script>
+  {{if .IsPDF}}
+  <script type="module" src="/static/pdf-viewer.js"></script>
+  {{end}}
 </head>
-<body>
+<body class="viewer-page">
   <header class="topbar">
     <div class="topbar-left">
-      <a class="brand" href="/">artifact.cubus.sh</a>
-      <span class="artifact-title">{{.Artifact.Title}}</span>
-      <span class="badge {{if eq .Artifact.Visibility "public"}}badge-public{{else}}badge-private{{end}}">{{.Artifact.Visibility}}</span>
-      <span class="badge">{{.MediaLabel}}</span>
-      <span class="muted">v{{.Artifact.Version}} · {{.SizeLabel}}</span>
+      <a class="brand" href="/"><span class="brand-dot"></span>artifact</a>
+      <span class="topbar-sep">/</span>
+      <span class="artifact-title" title="{{.Artifact.Title}}">{{.Artifact.Title}}</span>
+      <div class="topbar-meta">
+        <span class="badge {{if eq .Artifact.Visibility "public"}}badge-public{{else}}badge-private{{end}}">{{.Artifact.Visibility}}</span>
+        <span class="badge">{{.MediaLabel}}</span>
+        <span class="badge badge-accent">v{{.Artifact.Version}}</span>
+        <span class="muted">{{.SizeLabel}}</span>
+      </div>
     </div>
     <div class="topbar-right">
+      <button id="comments-toggle-btn" class="btn" type="button" aria-label="Toggle comments">
+        <span>Comments</span>
+        <span id="comments-count-badge" class="count-pill">0</span>
+      </button>
       <button class="btn" type="button" data-copy-url="/v/{{.Artifact.ID}}">Copy link</button>
-      <a class="btn" href="/raw/{{.Artifact.ID}}?download=1">Download</a>
-      {{if or .IsHTML .IsPDF}}
-        <button class="btn" type="button" data-fullscreen-target="artifact-frame">Fullscreen</button>
+      <a class="btn" href="/raw/{{.Artifact.ID}}?download=1"><span class="btn-label-desktop">Download</span><span aria-hidden="true">↓</span></a>
+      {{if .IsHTML}}
+        <button class="btn" type="button" data-fullscreen-target="artifact-frame"><span class="btn-label-desktop">Fullscreen</span><span aria-hidden="true">⛶</span></button>
       {{end}}
+      <button id="theme-toggle" class="btn btn-ghost" type="button">Theme</button>
       {{if .User}}
-        <span class="muted">{{.User.Username}}</span>
+        <span class="badge">{{.User.Username}}</span>
       {{else}}
-        <a class="btn" href="/login?next=/v/{{.Artifact.ID}}">Sign in</a>
+        <a class="btn btn-primary" href="/login?next=/v/{{.Artifact.ID}}">Sign in</a>
       {{end}}
     </div>
   </header>
 
-  <main class="viewer-body">
-    {{if .IsHTML}}
-      <iframe id="artifact-frame" class="viewer-frame" src="/raw/{{.Artifact.ID}}" sandbox="allow-scripts" referrerpolicy="no-referrer" title="{{.Artifact.Title}}"></iframe>
-    {{else if .IsPDF}}
-      <iframe id="artifact-frame" class="viewer-frame" src="/raw/{{.Artifact.ID}}" referrerpolicy="no-referrer" title="{{.Artifact.Title}}"></iframe>
-    {{else if .IsMarkdown}}
-      <article class="markdown-body">{{.RenderedMarkdown}}</article>
-    {{else}}
-      <div class="image-stage">
-        <img src="/raw/{{.Artifact.ID}}" alt="{{.Artifact.Title}}">
+  <div
+    id="viewer-root"
+    class="workspace"
+    data-artifact-id="{{.Artifact.ID}}"
+    data-artifact-version="{{.Artifact.Version}}"
+    data-csrf-token="{{.CSRFToken}}"
+    data-can-comment="{{if .User}}true{{else}}false{{end}}"
+  >
+    <main class="doc-stage">
+      {{if .IsHTML}}
+        <iframe id="artifact-frame" class="viewer-frame" src="/raw/{{.Artifact.ID}}" sandbox="allow-scripts" referrerpolicy="no-referrer" title="{{.Artifact.Title}}"></iframe>
+      {{else if .IsPDF}}
+        <div id="pdf-shell" class="pdf-shell" data-raw-url="/raw/{{.Artifact.ID}}" data-can-comment="{{if .User}}true{{else}}false{{end}}">
+          <div id="pdf-scroll" class="pdf-scroll">
+            <div id="pdf-loading" class="pdf-loading">
+              <p class="muted">Loading document…</p>
+            </div>
+            <div id="pdf-pages"></div>
+          </div>
+          <div class="pdf-toolbar" role="toolbar" aria-label="PDF controls">
+            <button id="pdf-prev" class="btn btn-sm btn-ghost" type="button" aria-label="Previous page">‹</button>
+            <input id="pdf-page-input" class="pdf-page-input" type="text" inputmode="numeric" value="1" aria-label="Page number">
+            <span id="pdf-page-total" class="pdf-page-total">/ –</span>
+            <button id="pdf-next" class="btn btn-sm btn-ghost" type="button" aria-label="Next page">›</button>
+            <span class="pdf-toolbar-sep"></span>
+            <button id="pdf-zoom-out" class="btn btn-sm btn-ghost" type="button" aria-label="Zoom out">−</button>
+            <span id="pdf-zoom-label" class="pdf-zoom-label">100%</span>
+            <button id="pdf-zoom-in" class="btn btn-sm btn-ghost" type="button" aria-label="Zoom in">+</button>
+            <button id="pdf-zoom-fit" class="btn btn-sm btn-ghost" type="button">Fit</button>
+            {{if .User}}
+              <span class="pdf-toolbar-sep"></span>
+              <button id="pdf-mode-text" class="btn btn-sm btn-ghost btn-active" type="button" title="Drag to select text">Text</button>
+              <button id="pdf-mode-area" class="btn btn-sm btn-ghost" type="button" title="Drag to highlight an area">Area</button>
+            {{end}}
+          </div>
+        </div>
+      {{else if .IsMarkdown}}
+        <div class="markdown-scroll">
+          <article class="markdown-body">{{.RenderedMarkdown}}</article>
+        </div>
+      {{else}}
+        <div class="image-stage">
+          <div id="image-stage-wrap" class="image-stage-wrap">
+            <img src="/raw/{{.Artifact.ID}}" alt="{{.Artifact.Title}}">
+            <div id="image-region-overlay" class="region-overlay"></div>
+          </div>
+          {{if .User}}
+            <div class="pdf-toolbar" role="toolbar" aria-label="Image annotation controls">
+              <button id="image-mode-area" class="btn btn-sm btn-ghost" type="button">Select area to comment</button>
+            </div>
+          {{end}}
+        </div>
+      {{end}}
+    </main>
+
+    <div id="comments-backdrop" class="comments-backdrop" hidden></div>
+
+    <aside id="comments-panel" class="comments-panel" aria-label="Comments">
+      <div class="comments-header">
+        <div class="comments-header-row">
+          <span class="comments-title">Comments</span>
+          <button id="comments-close-btn" class="btn btn-sm btn-ghost" type="button" aria-label="Close comments">✕</button>
+        </div>
+        <div class="comments-filters">
+          <div class="segmented" role="tablist" aria-label="Filter comments by status">
+            <button type="button" class="active" data-status-filter="open">Open</button>
+            <button type="button" data-status-filter="resolved">Resolved</button>
+            <button type="button" data-status-filter="all">All</button>
+          </div>
+          <select id="comments-version-select" class="version-select" aria-label="Filter by artifact version">
+            <option value="current">Current (v{{.Artifact.Version}})</option>
+            <option value="all">All versions</option>
+          </select>
+        </div>
       </div>
-    {{end}}
-  </main>
+
+      <div id="stale-banner" class="stale-banner" hidden>
+        <span id="stale-banner-text"></span>
+        <button id="stale-show-btn" class="btn btn-sm" type="button">Show all</button>
+      </div>
+
+      <div id="comments-list" class="comments-list">
+        <div class="comments-empty">Loading comments…</div>
+      </div>
+
+      {{if .User}}
+        <form id="composer-box" class="composer-box">
+          <div id="composer-anchor-pill" class="composer-anchor-pill" hidden>
+            <span id="composer-anchor-text" class="composer-anchor-text"></span>
+            <button id="composer-clear-anchor" class="btn btn-sm btn-ghost" type="button" aria-label="Clear selection">✕</button>
+          </div>
+          <textarea id="composer-input" placeholder="Add a comment… (select text or area to anchor)" required></textarea>
+          <div class="composer-actions">
+            <span class="muted">v{{.Artifact.Version}}</span>
+            <button id="composer-submit" class="btn btn-primary btn-sm" type="submit">Post comment</button>
+          </div>
+        </form>
+      {{else}}
+        <div class="composer-box">
+          <a class="btn btn-primary" href="/login?next=/v/{{.Artifact.ID}}">Sign in to comment</a>
+        </div>
+      {{end}}
+    </aside>
+  </div>
+
+  <button id="mobile-comments-fab" class="mobile-comments-fab" type="button" aria-label="Open comments">
+    <span>Comments</span>
+    <span id="fab-count-badge" class="count-pill">0</span>
+  </button>
+
+  <div id="selection-bar" class="selection-bar" hidden>
+    <span id="selection-preview" class="selection-preview"></span>
+    <button id="selection-comment-btn" class="btn btn-primary btn-sm" type="button">Comment</button>
+    <button id="selection-cancel-btn" class="btn btn-ghost btn-sm" type="button" aria-label="Cancel selection">✕</button>
+  </div>
 </body>
 </html>

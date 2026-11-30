@@ -19,6 +19,8 @@ import (
 var (
 	ErrNotFound           = errors.New("not found")
 	ErrConflict           = errors.New("conflict")
+	ErrForbidden          = errors.New("forbidden")
+	ErrInvalidInput       = errors.New("invalid input")
 	ErrLastAdmin          = errors.New("cannot deny the last active admin")
 	ErrCodeReplayed       = errors.New("authorization code already used")
 	ErrTokenReused        = errors.New("refresh token reuse detected")
@@ -233,6 +235,14 @@ type Store interface {
 	CreateUploadTicket(ctx context.Context, ownerID, targetID, newID, title, contentType, visibility string, tokenHash []byte, maxBytes int64, expiresAt time.Time, maxCount int) (Artifact, error)
 	PeekUploadToken(ctx context.Context, tokenHash []byte) (UploadToken, error)
 	CompleteUpload(ctx context.Context, tokenHash []byte, data []byte, sha256Hex string, maxStorageBytes int64) (Artifact, error)
+
+	ListCommentThreads(ctx context.Context, artifactID string, filter ListCommentThreadsFilter) ([]CommentThread, error)
+	GetCommentThread(ctx context.Context, artifactID, threadID string) (CommentThread, error)
+	CreateCommentThread(ctx context.Context, artifactID string, artifactVersion int, authorID, anchorType string, anchor CommentAnchor, body string) (CommentThread, error)
+	AddCommentReply(ctx context.Context, artifactID, threadID string, parentCommentID *string, authorID, body string) (Comment, error)
+	SetCommentThreadStatus(ctx context.Context, artifactID, threadID, status, actorID string) (CommentThread, error)
+	DeleteComment(ctx context.Context, artifactID, commentID, actorID string, isArtifactOwner bool) (bool, error)
+	MigrateCommentThreads(ctx context.Context, artifactID, ownerID string, migrations []CommentThreadMigration) ([]CommentThread, error)
 }
 
 type PGStore struct {

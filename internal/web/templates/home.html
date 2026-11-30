@@ -11,11 +11,12 @@
 <body>
   <header class="topbar">
     <div class="topbar-left">
-      <a class="brand" href="/">artifact.cubus.sh</a>
+      <a class="brand" href="/"><span class="brand-dot"></span>artifact.cubus.sh</a>
     </div>
     <div class="topbar-right">
+      <button id="theme-toggle" class="btn btn-ghost" type="button">Theme</button>
       {{if .User}}
-        <span class="muted">{{.User.Username}}</span>
+        <span class="badge">{{.User.Username}}</span>
         <form class="inline-form" method="post" action="/logout">
           <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
           <button class="btn" type="submit">Sign out</button>

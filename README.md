@@ -10,6 +10,8 @@ MCP-powered artifact publishing and read-only web viewer service for `cubus.sh`.
 - **Two upload paths:**
   - `publish_artifact` / `update_artifact` for inline UTF-8 text (≤ 4 MiB) or small base64 binaries (≤ 1 MiB).
   - `create_upload` → 5-minute single-use `PUT /upload/{token}` for PDFs and larger files (up to `max_upload_mb`, default 20 MiB).
+- **Modern document viewer:** Custom **PDF.js** canvas viewer with zoom, page navigation, selectable text layer, and region-drag annotations (instead of raw browser PDF iframes); editorial Markdown reader; light/dark theme toggle; and responsive mobile drawer UI.
+- **Version-aware threaded comments:** Any signed-in user with access to an artifact can create anchored threads (selected text on PDF/Markdown, dragged rectangular regions on PDF/images, or general comments) with unlimited nested replies. Threads remain attached to their version on update and can be inspected, replied to, resolved, or manually migrated across versions via MCP.
 - **Sandboxed viewer:** HTML renders inside `<iframe sandbox="allow-scripts">` with strict CSP (`connect-src 'none'`, curated CDN allowlist, zero `cubus.sh` cookies). Markdown renders server-side with `goldmark` + `bluemonday`.
 - **PostgreSQL-backed & stateless container:** All metadata, blobs, sessions, and OAuth tokens live in PostgreSQL (`db-broker` in `cubus.sh`, or local `postgres` in standalone mode).
 - **Optional Internal Admin API (`:9090`):** Disabled unless `ADMIN_API_TOKEN` is set; binds strictly to the `ADMIN_BIND_CIDR` interface (or `127.0.0.1` locally) for future `admin.cubus.sh` integration.
@@ -24,6 +26,10 @@ MCP-powered artifact publishing and read-only web viewer service for `cubus.sh`.
 | `list_artifacts` | `artifacts:read` | List caller's ready artifacts with visibility, content-type, and title filters. |
 | `get_artifact` | `artifacts:read` | Retrieve metadata and optional inline text content (≤ 512 KiB). |
 | `delete_artifact` | `artifacts:write` | Permanently delete an owned artifact. |
+| `list_comments` | `artifacts:read` | List comment threads and nested replies across all or specific artifact versions. |
+| `reply_comment` | `artifacts:write` | Reply to a comment thread (optionally nested under `parent_comment_id`). |
+| `resolve_comment_thread` | `artifacts:write` | Mark a comment thread as resolved or reopen it. |
+| `migrate_comments` | `artifacts:write` | Owner-only: manually migrate comment threads from older versions to the current/target version with optional updated anchors. |
 
 ## Environment Variables
 

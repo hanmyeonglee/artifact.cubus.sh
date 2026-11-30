@@ -9,8 +9,12 @@ import (
 )
 
 const (
-	// ShellCSP protects /v/{id}, /, /login, and /signup (zero inline scripts).
-	ShellCSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+	// ShellCSP protects /v/{id} (non-PDF), /, /login, and /signup (zero inline scripts).
+	ShellCSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+
+	// PDFViewerCSP protects /v/{id} for PDF artifacts rendered via PDF.js.
+	// Allows jsDelivr for the pinned PDF.js module, worker, CMaps, and standard fonts.
+	PDFViewerCSP = "default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
 	// AuthorizeCSP protects /oauth/authorize consent screens.
 	// Deliberately omits form-action because Chromium enforces form-action across

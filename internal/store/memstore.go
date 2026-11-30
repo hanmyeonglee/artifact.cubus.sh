@@ -29,6 +29,8 @@ type MemoryStore struct {
 	artifacts        map[string]Artifact
 	blobs            map[string][]byte
 	uploadTokens     map[string]UploadToken
+	commentThreads   map[string]CommentThread
+	comments         map[string]Comment
 	pingErr          error
 }
 
@@ -44,6 +46,8 @@ func NewMemoryStore() *MemoryStore {
 		artifacts:        make(map[string]Artifact),
 		blobs:            make(map[string][]byte),
 		uploadTokens:     make(map[string]UploadToken),
+		commentThreads:   make(map[string]CommentThread),
+		comments:         make(map[string]Comment),
 	}
 }
 
