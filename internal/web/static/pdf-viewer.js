@@ -25,8 +25,12 @@ async function initPDFViewer(shellEl) {
   let pdfjsLib;
   try {
     pdfjsLib = await import(`${PDFJS_CDN}/build/pdf.min.mjs`);
-    pdfjsLib.GlobalWorkerOptions.workerSrc = "/static/pdf-worker-shim.js";
+    pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+      "/static/pdf-worker-shim.js?v=2",
+      window.location.origin
+    ).href;
   } catch (err) {
+    console.error("Failed to load PDF.js:", err);
     renderFallback(loadingEl, rawUrl, "Could not load the PDF.js renderer.");
     return;
   }
@@ -44,6 +48,7 @@ async function initPDFViewer(shellEl) {
     });
     pdfDoc = await loadingTask.promise;
   } catch (err) {
+    console.error("Failed to render PDF document:", err);
     renderFallback(loadingEl, rawUrl, "Failed to render PDF document.");
     return;
   }
